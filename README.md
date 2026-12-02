@@ -182,6 +182,30 @@ Allowlist and blocklist patterns are canonicalized before matching, so case,
 trailing dots, IDNA spelling, legacy IPv4 forms, and IPv6 compression cannot
 be used to bypass them.
 
+## FastAPI integration
+
+```python
+from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
+
+from pyssrfcage import GuardPolicy, SsrfCageError, ValidatedUrl
+from pyssrfcage.contrib.fastapi import guarded_url_error, make_guarded_url
+
+app = FastAPI()
+policy = GuardPolicy.allowlist(["api.example.com"])
+
+
+@app.exception_handler(SsrfCageError)
+def handle_ssrf_error(_request, exc: SsrfCageError) -> JSONResponse:
+    body = guarded_url_error(exc)
+    return JSONResponse(status_code=body["status_code"], content=body["detail"])
+
+
+@app.get("/fetch")
+def fetch(target: ValidatedUrl = Depends(make_guarded_url(policy))):
+    return {"url": target.url}
+```
+
 ## Command line
 
 ```
