@@ -85,7 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument(
         "--resolve",
         action="store_true",
-        help="resolve DNS and print the pinned address",
+        help="resolve DNS, check every answer and print the pinned address",
     )
     check.add_argument(
         "--check-rebinding",
@@ -145,6 +145,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     try:
         if args.redirect:
+            if resolver is not None:
+                # validate_redirect_chain resolves the hops, not the start URL.
+                resolve_and_validate(args.url, policy, resolver)
             chain = validate_redirect_chain(args.url, args.redirect, policy, resolver)
             payload = {
                 "ok": True,

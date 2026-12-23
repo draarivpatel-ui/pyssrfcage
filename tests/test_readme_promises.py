@@ -1,6 +1,10 @@
 """Behaviour the README and SECURITY.md promise, checked end to end."""
 
+import contextlib
+import io
+import json
 import unittest
+from unittest import mock
 
 from _support import GuardTestCase
 
@@ -13,6 +17,7 @@ from pyssrfcage import (
     resolve_and_validate,
     scan_tool_arguments,
 )
+from pyssrfcage.cli import main
 
 
 class CloudAndInternalNames(GuardTestCase):
@@ -103,6 +108,33 @@ class Scanner(unittest.TestCase):
         result = scan_tool_arguments({"plain": plain, "text": plain[3], "next": "/local/path"})
         self.assertTrue(result.ok)
         self.assertEqual(result.scanned, 0)
+
+
+class CommandLine(unittest.TestCase):
+    def run_cli(self, *argv, answers):
+        out = io.StringIO()
+        with mock.patch("pyssrfcage.resolver.system_resolver", side_effect=lambda host: answers[host]):
+            with contextlib.redirect_stdout(out):
+                status = main(["check", *argv, "--json"])
+        return status, json.loads(out.getvalue())
+
+    def test_resolve_checks_the_start_url_of_a_redirect_chain(self):
+        answers = {"start.example.com": ("10.0.0.5",), "end.example.com": ("93.184.216.34",)}
+        status, payload = self.run_cli(
+            "https://start.example.com/", "--redirect", "https://end.example.com/", "--resolve",
+            answers=answers,
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(payload["error"]["code"], "ip_blocked")
+
+    def test_resolve_accepts_a_public_chain(self):
+        answers = {"start.example.com": ("1.1.1.1",), "end.example.com": ("93.184.216.34",)}
+        status, payload = self.run_cli(
+            "https://start.example.com/", "--redirect", "https://end.example.com/", "--resolve",
+            answers=answers,
+        )
+        self.assertEqual(status, 0)
+        self.assertEqual(payload["pinnedIp"], "93.184.216.34")
 
 
 if __name__ == "__main__":
