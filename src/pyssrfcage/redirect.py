@@ -30,6 +30,12 @@ SENSITIVE_HEADERS: FrozenSet[str] = frozenset(
         "cookie",
         "cookie2",
         "x-api-key",
+        "api-key",
+        "x-goog-api-key",
+        "ocp-apim-subscription-key",
+        "x-functions-key",
+        "private-token",
+        "x-access-token",
         "x-auth-token",
         "x-amz-security-token",
         "x-csrf-token",
@@ -48,6 +54,12 @@ _SENSITIVE_COMPACT = frozenset(
 )
 
 
+def _is_sensitive(name: str) -> bool:
+    compact = name.lower().replace("-", "").replace("_", "")
+    # Vendors put their own prefix before "Api-Key", as in "X-Goog-Api-Key".
+    return compact in _SENSITIVE_COMPACT or compact.endswith("apikey")
+
+
 def strip_sensitive_headers(
     headers: Mapping[str, str],
     origin_changed: bool,
@@ -55,11 +67,7 @@ def strip_sensitive_headers(
     """Copy ``headers``, dropping credentials when the origin changed."""
     if not origin_changed:
         return dict(headers)
-    return {
-        name: value
-        for name, value in headers.items()
-        if name.lower().replace("-", "").replace("_", "") not in _SENSITIVE_COMPACT
-    }
+    return {name: value for name, value in headers.items() if not _is_sensitive(name)}
 
 
 def _reject(code: str, reason: str, url: Optional[str]) -> "SsrfCageError":

@@ -29,7 +29,9 @@ _HIERARCHICAL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 _SPECIAL_SCHEME_RE = re.compile(r"^(https?|wss?|ftp|file):", re.IGNORECASE)
 # URL parsers drop leading spaces and control characters, and drop tabs and
 # newlines anywhere, so " https://127.0.0.1/" still reaches loopback.
-_LEADING_IGNORED = "".join(chr(code) for code in range(0x21))
+# Python HTTP clients also drop leading non-ASCII spaces, and JavaScript trim()
+# drops a byte order mark.
+_LEADING_IGNORED_RE = re.compile(r"^[\x00-\x20\s\ufeff]+")
 _IGNORED_ANYWHERE_RE = re.compile(r"[\t\n\r]")
 
 
@@ -57,7 +59,7 @@ class ScanResult:
 
 
 def _looks_like_url(value: str) -> bool:
-    text = value.lstrip(_LEADING_IGNORED)
+    text = _LEADING_IGNORED_RE.sub("", value)
     # Only well-known schemes are looked for after joining lines, so prose with
     # a URL on its second line is not mistaken for one long unknown scheme.
     return bool(
@@ -69,7 +71,7 @@ def _looks_like_url(value: str) -> bool:
 def _looks_like_url_value(value: str) -> bool:
     # Here the whole string is the destination, so read it as a browser does:
     # "java\nscript:" is "javascript:" and "/\n/host" is "//host".
-    text = _IGNORED_ANYWHERE_RE.sub("", value.lstrip(_LEADING_IGNORED))
+    text = _IGNORED_ANYWHERE_RE.sub("", _LEADING_IGNORED_RE.sub("", value))
     # Browsers read a backslash as a slash, so a leading pair of them means "//".
     return bool(_SCHEME_RE.match(text) or text[:2].replace("\\", "/") == "//")
 

@@ -59,7 +59,8 @@ machine, so it is caught only by `resolve_and_validate`.
 - Loopback, private, link local, carrier grade NAT, multicast, documentation,
   benchmark, and reserved IPv4 and IPv6 ranges.
 - Cloud metadata endpoints by address and hostname, including AWS, GCP, Azure,
-  Alibaba Cloud, Oracle Cloud, and the AWS IPv6 endpoint.
+  Alibaba Cloud, Oracle Cloud, and the IPv6 endpoints of AWS, GCP, and Oracle
+  Cloud. They stay blocked when `allow_private_networks` is on.
 - Alternate IPv4 spellings such as bare integers, octal, hexadecimal,
   shorthand, percent-encoded authority forms, and mixed forms.
 - IPv6 forms that carry an IPv4 address, including mapped, translated, 6to4,
@@ -164,8 +165,10 @@ assert "authorization" in chain.stripped_headers
 
 `strip_sensitive_headers(headers, origin_changed=True)` returns a copy of a
 header mapping with `Authorization`, `Cookie`, API key, and CSRF headers
-removed. The default policy rejects an HTTPS to HTTP downgrade and repeated
-URLs in a chain. A single hop can be checked with `check_redirect`.
+removed. `SENSITIVE_HEADERS` lists the names, and any name that ends in
+`Api-Key` is removed too. Headers with other names stay, so remove your own
+secret headers yourself. The default policy rejects an HTTPS to HTTP downgrade
+and repeated URLs in a chain. A single hop can be checked with `check_redirect`.
 
 Names are looked up only when you pass `resolver=`. Then the target of every
 redirect is resolved and checked. The start URL is not, because you have already
