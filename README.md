@@ -284,8 +284,7 @@ Two more things to know:
 
 - One-word names such as `intranet` or `router` pass `validate_url`. If they
   resolve to a private address, `resolve_and_validate` refuses them.
-- The canonical URL drops the fragment and joins repeated slashes in the path,
-  so `/a//b` becomes `/a/b`. A few servers treat those as different pages.
+- The canonical URL drops the fragment.
 
 ## Development
 
