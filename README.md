@@ -191,6 +191,8 @@ evaluates input, and checks strings under URL-named keys more strictly than
 ordinary text. If a bound stops the scan early, `truncated` is true and `ok` is
 false. It checks strings that start with a URL. It does not look for URLs in the
 middle of a sentence, in dictionary keys, or for bare hosts such as `127.0.0.1`.
+An address without a scheme, such as `//127.0.0.1/`, is checked only when it is
+the direct value of a key such as `url`, `href`, `callback` or `endpoint`.
 
 ## Policies
 
