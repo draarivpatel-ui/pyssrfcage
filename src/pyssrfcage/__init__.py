@@ -5,7 +5,7 @@ Zero runtime dependencies. Standard library only.
     >>> from pyssrfcage import validate_url, SsrfCageError
     >>> validate_url("https://example.com/").url
     'https://example.com/'
-    >>> validate_url("http://169.254.169.254/latest/meta-data/")
+    >>> validate_url("https://169.254.169.254/latest/meta-data/")
     Traceback (most recent call last):
         ...
     pyssrfcage.errors.SsrfCageError: metadata_blocked: cloud metadata endpoint 169.254.169.254 ...

@@ -2,14 +2,57 @@
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/draarivpatel-ui/pyssrfcage/badge)](https://scorecard.dev/viewer/?uri=github.com/draarivpatel-ui/pyssrfcage)
 
-`pyssrfcage` is a zero-dependency SSRF security firewall for Python 3.9 and
-newer. It validates URLs before your code opens a socket, recognizes obfuscated
-IP literals, blocks cloud metadata endpoints, pins DNS answers against
-rebinding, and checks redirect chains before credentials can cross an origin
-boundary.
+`pyssrfcage` checks a URL before your Python server fetches it, and refuses the
+ones that lead to your own network, such as `127.0.0.1`, `10.0.0.5` or a cloud
+metadata address. It also checks DNS answers and redirects, so a public looking
+name cannot send the request inside.
 
-The package uses only the Python standard library at runtime and ships type
-information through `py.typed`.
+It supports Python 3.9 and newer, uses only the standard library, and ships type
+information.
+
+## Install
+
+The package is not on PyPI yet. Install it from GitHub:
+
+```
+python3 -m pip install git+https://github.com/draarivpatel-ui/pyssrfcage
+```
+
+From a checkout, use `python3 -m pip install .` instead.
+
+## Example
+
+```python
+from pyssrfcage import SsrfCageError, audit_url, resolve_and_validate
+
+for url in (
+    "https://example.com/",
+    "https://2130706433/",
+    "https://[::ffff:169.254.169.254]/",
+    "https://printer.local/",
+):
+    result = audit_url(url)
+    print(url, "allowed" if result["ok"] else "blocked, " + result["code"])
+
+try:
+    resolve_and_validate("https://localtest.me/")
+except SsrfCageError as error:
+    print("localtest.me", error.code, error.reason)
+```
+
+Output:
+
+```text
+https://example.com/ allowed
+https://2130706433/ blocked, ip_blocked
+https://[::ffff:169.254.169.254]/ blocked, metadata_blocked
+https://printer.local/ blocked, host_blocked
+localtest.me ip_blocked ::1 is inside ::1/128
+```
+
+`audit_url` looks only at the URL text and never touches the network. The last
+case needs DNS: `localtest.me` is a public name that points back at your own
+machine, so it is caught only by `resolve_and_validate`.
 
 ## What it catches
 
@@ -20,9 +63,13 @@ information through `py.typed`.
 - Alternate IPv4 spellings such as bare integers, octal, hexadecimal,
   shorthand, percent-encoded authority forms, and mixed forms.
 - IPv6 forms that carry an IPv4 address, including mapped, translated, 6to4,
-  Teredo, NAT64, NAT64 local use, and ISATAP forms.
+  Teredo, NAT64, NAT64 local use, and ISATAP forms. A mapped address such as
+  `::ffff:8.8.8.8` is judged by the IPv4 address inside it, because some
+  resolvers return public addresses that way. The other forms are always
+  refused.
 - DNS names reserved for local or internal use, including `localhost`,
-  `.internal`, `.local`, `.localdomain`, and `.home.arpa`.
+  `.internal`, `.local`, `.localdomain`, `.home.arpa`, `.onion`, the reverse
+  lookup zones, and `kubernetes.default.svc`.
 - Host allowlists and blocklists with exact and `*.example.com` wildcard
   matching. Patterns are canonicalized through the same parser as URLs.
 - Caller supplied blocked CIDRs, including IPv4 CIDRs applied to IPv4
@@ -34,21 +81,7 @@ information through `py.typed`.
 - URL-shaped strings nested inside tool arguments through the bounded
   `scan_tool_arguments` scanner.
 
-## Install
-
-```
-python3 -m pip install pyssrfcage
-```
-
-From a checkout:
-
-```
-python3 -m pip install .
-```
-
-There are no runtime dependencies.
-
-## Quick start
+## Allowlists and errors
 
 ```python
 from pyssrfcage import GuardPolicy, SsrfCageError, validate_url
@@ -68,16 +101,8 @@ Every rejection raises `SsrfCageError` with a stable `code`, a human readable
 maps every code to a short description. Use `audit_url` when a non-throwing
 result object fits your control flow better.
 
-```python
-from pyssrfcage import audit_url
-
-assert audit_url("https://example.com/")["ok"] is True
-blocked = audit_url("https://169.254.169.254/latest/meta-data/")
-assert blocked["code"] == "metadata_blocked"
-```
-
-`validate_url` is pure. It performs no network access and is safe to call in
-tight loops and async programs.
+`validate_url` and `audit_url` perform no network access, so they are safe to
+call in tight loops and async programs.
 
 ## DNS rebinding protection
 
@@ -98,6 +123,9 @@ resolved.verify()
 Connect to `pinned_ip` while preserving the validated host for TLS SNI and the
 HTTP `Host` header. If any answer is blocked, the whole result is rejected. A
 name that returns one public address and one private address does not pass.
+
+`verify()` checks the stored addresses again. It uses the default policy unless
+you pass one, so call `resolved.verify(policy)` when you use your own.
 
 Custom resolvers are plain callables, which keeps tests offline:
 
@@ -139,6 +167,10 @@ header mapping with `Authorization`, `Cookie`, API key, and CSRF headers
 removed. The default policy rejects an HTTPS to HTTP downgrade and repeated
 URLs in a chain. A single hop can be checked with `check_redirect`.
 
+Names are looked up only when you pass `resolver=`. Then the target of every
+redirect is resolved and checked. The start URL is not, because you have already
+fetched it by then. Check it first with `resolve_and_validate`.
+
 ## Scanning nested tool input
 
 ```python
@@ -156,7 +188,16 @@ assert result.rejected == 1
 
 The scanner is bounded by depth and node count, tolerates cycles, never
 evaluates input, and checks strings under URL-named keys more strictly than
-ordinary text.
+ordinary text. If a bound stops the scan early, `truncated` is true and `ok` is
+false. It checks strings that start with a URL. It does not look for URLs in the
+middle of a sentence, in dictionary keys, or for bare hosts such as `127.0.0.1`.
+An address without a scheme, such as `//127.0.0.1/`, is checked only when it is
+the direct value of a key such as `url`, `href`, `callback` or `endpoint`.
+
+Under those keys a tab or line break inside the URL does not hide it, because
+browsers drop those characters. In any other text, a scheme that is not `http`,
+`https`, `ws`, `wss`, `ftp` or `file` is found only when no tab or line break
+splits it, so that a note with a URL on its second line is not refused.
 
 ## Policies
 
@@ -209,18 +250,21 @@ def fetch(target: ValidatedUrl = Depends(make_guarded_url(policy))):
 ## Command line
 
 ```
-PYTHONPATH=src python3 -m pyssrfcage check https://example.com/ --json
-PYTHONPATH=src python3 -m pyssrfcage check https://example.com/ --resolve --check-rebinding
-PYTHONPATH=src python3 -m pyssrfcage check https://example.com/start --redirect /next --json
+pyssrfcage check https://example.com/ --json
+pyssrfcage check https://example.com/ --resolve --check-rebinding
+pyssrfcage check https://example.com/start --redirect /next --json
 ```
+
+From a checkout without installing, use `PYTHONPATH=src python3 -m pyssrfcage`
+instead of `pyssrfcage`.
 
 The exit status is `0` for an accepted target, `1` for a security rejection,
 and `2` for command line misuse.
 
-## Threat model and integration contract
+## Limits
 
-`pyssrfcage` is a validation layer, not a network firewall. A correct
-integration must:
+`pyssrfcage` checks and refuses. It does not open the connection and it is not a
+network firewall. To be protected, your code must:
 
 1. Validate the original user supplied URL before any fetch.
 2. Resolve and pin with `resolve_and_validate` when DNS is involved.
@@ -235,6 +279,12 @@ integration must:
 The pinning API exists for that reason. Applications that cannot pin DNS at
 the transport layer should treat the library as a necessary filter, not a
 complete anti-rebinding solution.
+
+Two more things to know:
+
+- One-word names such as `intranet` or `router` pass `validate_url`. If they
+  resolve to a private address, `resolve_and_validate` refuses them.
+- The canonical URL drops the fragment.
 
 ## Development
 

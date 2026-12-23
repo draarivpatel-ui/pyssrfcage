@@ -164,21 +164,21 @@ def _parse_ipv6(host: str) -> ipaddress.IPv6Address:
 
 
 def normalize_path(path: str) -> str:
-    """Collapse dot segments in ``path`` and guarantee a leading slash."""
-    if not path:
-        return "/"
+    """Remove dot segments from ``path`` and guarantee a leading slash.
+
+    Empty segments are kept, as RFC 3986 and browsers do, because servers may
+    treat ``/a//b`` and ``/a/b`` as different resources.
+    """
     if not path.startswith("/"):
         path = "/" + path
+    parts = path.split("/")[1:]
     segments = []
-    for segment in path.split("/"):
-        if segment in ("", "."):
-            continue
+    for segment in parts:
         if segment == "..":
             if segments:
                 segments.pop()
-            continue
-        segments.append(segment)
-    result = "/" + "/".join(segments)
-    if path.endswith("/") and not result.endswith("/"):
-        result += "/"
-    return result
+        elif segment != ".":
+            segments.append(segment)
+    if parts[-1] in (".", ".."):
+        segments.append("")
+    return "/" + "/".join(segments)

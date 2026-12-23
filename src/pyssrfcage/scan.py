@@ -24,6 +24,13 @@ _URL_KEY_RE = re.compile(
 )
 _SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _HIERARCHICAL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
+# HTTP clients accept these schemes even without slashes, so "https:127.0.0.1"
+# is a real network destination.
+_SPECIAL_SCHEME_RE = re.compile(r"^(https?|wss?|ftp|file):", re.IGNORECASE)
+# URL parsers drop leading spaces and control characters, and drop tabs and
+# newlines anywhere, so " https://127.0.0.1/" still reaches loopback.
+_LEADING_IGNORED = "".join(chr(code) for code in range(0x21))
+_IGNORED_ANYWHERE_RE = re.compile(r"[\t\n\r]")
 
 
 @dataclass(frozen=True)
@@ -50,11 +57,21 @@ class ScanResult:
 
 
 def _looks_like_url(value: str) -> bool:
-    return bool(_HIERARCHICAL_RE.match(value))
+    text = value.lstrip(_LEADING_IGNORED)
+    # Only well-known schemes are looked for after joining lines, so prose with
+    # a URL on its second line is not mistaken for one long unknown scheme.
+    return bool(
+        _HIERARCHICAL_RE.match(text)
+        or _SPECIAL_SCHEME_RE.match(_IGNORED_ANYWHERE_RE.sub("", text))
+    )
 
 
 def _looks_like_url_value(value: str) -> bool:
-    return bool(_SCHEME_RE.match(value) or value.startswith("//"))
+    # Here the whole string is the destination, so read it as a browser does:
+    # "java\nscript:" is "javascript:" and "/\n/host" is "//host".
+    text = _IGNORED_ANYWHERE_RE.sub("", value.lstrip(_LEADING_IGNORED))
+    # Browsers read a backslash as a slash, so a leading pair of them means "//".
+    return bool(_SCHEME_RE.match(text) or text[:2].replace("\\", "/") == "//")
 
 
 def _validate_for_scan(value: str, path: str, policy: GuardPolicy) -> ScanFinding:
@@ -86,7 +103,9 @@ def scan_tool_arguments(
 
     Strings that look like absolute URLs are checked wherever they occur.
     Strings under URL-named keys are checked more broadly so scheme-relative
-    callbacks and unusual schemes cannot slip through a tool schema.
+    callbacks and unusual schemes cannot slip through a tool schema. When a
+    bound stops the scan early, ``truncated`` is true and ``ok`` is false,
+    because an incomplete scan cannot approve its input.
     """
     policy = policy or DEFAULT_POLICY
     if not isinstance(max_depth, int) or isinstance(max_depth, bool) or max_depth < 0:
@@ -141,7 +160,7 @@ def scan_tool_arguments(
     visit(value, "$", 0)
     rejected = sum(1 for finding in findings if not finding.ok)
     return ScanResult(
-        ok=rejected == 0,
+        ok=rejected == 0 and not state["truncated"],
         findings=tuple(findings),
         rejected=rejected,
         scanned=len(findings),

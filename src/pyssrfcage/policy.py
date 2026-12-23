@@ -57,6 +57,21 @@ def _normalize_pattern(host: str) -> str:
     return "*." + folded if wildcard else folded
 
 
+def _unmapped(host: str) -> str:
+    """Return the IPv4 spelling of an IPv4 mapped literal, or ``host`` itself.
+
+    ``::ffff:8.8.8.8`` and ``8.8.8.8`` reach the same machine, so a blocklist
+    entry for one has to cover the other.
+    """
+    if ":" not in host:
+        return host
+    try:
+        mapped = ipaddress.IPv6Address(host).ipv4_mapped
+    except ValueError:
+        return host
+    return host if mapped is None else str(mapped)
+
+
 def _fold_candidate(host: str) -> str:
     """Canonicalise a host before comparing it with the configured patterns."""
     if not isinstance(host, str):
@@ -158,11 +173,12 @@ class GuardPolicy:
         candidate = _fold_candidate(host)
         if not isinstance(candidate, str):
             return False
+        candidate = _unmapped(candidate)
         for pattern in self.blocked_hosts:
             if pattern.startswith("*."):
                 if candidate.endswith(pattern[1:]) and candidate != pattern[2:]:
                     return True
-            elif candidate == pattern:
+            elif candidate == _unmapped(pattern):
                 return True
         return False
 

@@ -71,8 +71,12 @@ class CanonicalisationTests(GuardTestCase):
     def test_single_dot_segment_is_collapsed(self):
         self.assertAllowed("https://example.com/a/./b", expected="https://example.com/a/b")
 
-    def test_duplicate_slashes_are_collapsed(self):
-        self.assertAllowed("https://example.com//a//b", expected="https://example.com/a/b")
+    def test_duplicate_slashes_are_kept(self):
+        self.assertAllowed("https://example.com//a//b", expected="https://example.com//a//b")
+        archived = "https://web.archive.org/web/2024/https://example.com/"
+        self.assertAllowed(archived, expected=archived)
+        for path, expected in (("/a/.", "/a/"), ("/a/b/..", "/a/"), ("/a//../b", "/a/b"), ("/..", "/"), ("", "/")):
+            self.assertAllowed("https://example.com" + path, expected="https://example.com" + expected)
 
     def test_query_string_is_preserved(self):
         self.assertAllowed("https://example.com/x?y=1&z=2", expected="https://example.com/x?y=1&z=2")
