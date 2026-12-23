@@ -194,6 +194,11 @@ middle of a sentence, in dictionary keys, or for bare hosts such as `127.0.0.1`.
 An address without a scheme, such as `//127.0.0.1/`, is checked only when it is
 the direct value of a key such as `url`, `href`, `callback` or `endpoint`.
 
+Under those keys a tab or line break inside the URL does not hide it, because
+browsers drop those characters. In any other text, a scheme that is not `http`,
+`https`, `ws`, `wss`, `ftp` or `file` is found only when no tab or line break
+splits it, so that a note with a URL on its second line is not refused.
+
 ## Policies
 
 ```python

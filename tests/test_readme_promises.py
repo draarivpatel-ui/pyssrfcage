@@ -94,18 +94,47 @@ class Scanner(unittest.TestCase):
         for value in (" //127.0.0.1/", "\\\\127.0.0.1\\x", "/\\127.0.0.1/"):
             self.assertFalse(scan_tool_arguments({"url": value}).ok, value)
 
+    def test_a_url_key_is_read_as_a_browser_would_read_it(self):
+        split = [
+            "java\nscript:alert(1)",
+            "custom\tscheme:probe",
+            "custom\nscheme://127.0.0.1/",
+            "/\n/127.0.0.1/",
+            "\\\t\\127.0.0.1/",
+            "customscheme\n://127.0.0.1/",
+            " \n/\r\t\\127.0.0.1/",
+        ]
+        for plain in ("javascript:alert(1)", "custom://127.0.0.1/", "https:127.0.0.1", "//127.0.0.1/", "/\\127.0.0.1/"):
+            for at in range(len(plain) + 1):
+                split.extend(plain[:at] + dropped + plain[at:] for dropped in ("\t", "\n", "\r", "\r\n"))
+        for value in split:
+            result = scan_tool_arguments({"url": value})
+            self.assertFalse(result.ok, repr(value))
+            self.assertEqual((result.scanned, result.rejected), (1, 1), repr(value))
+
     def test_ordinary_text_is_left_alone(self):
         plain = [
             "hello",
             " indented note",
             "Docs\nhttps is good",
             "see\nhttps://example.com/ for more",
+            "see\ncustom://host for more",
+            "default:\n// nothing to do",
+            "Steps\nfirst: open the lid",
+            "a\tb\tc: d",
             "note: hello",
             "a // comment",
             "/local/path",
             "",
         ]
-        result = scan_tool_arguments({"plain": plain, "text": plain[3], "next": "/local/path"})
+        paths = {
+            "next": "/local/path",
+            "target": "main\nbranch",
+            "link": "see the docs\nnote: later",
+            "src": "/a\n/b",
+            "href": "#top",
+        }
+        result = scan_tool_arguments({"plain": plain, "text": plain[3], **paths})
         self.assertTrue(result.ok)
         self.assertEqual(result.scanned, 0)
 

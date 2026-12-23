@@ -67,13 +67,11 @@ def _looks_like_url(value: str) -> bool:
 
 
 def _looks_like_url_value(value: str) -> bool:
-    text = value.lstrip(_LEADING_IGNORED)
+    # Here the whole string is the destination, so read it as a browser does:
+    # "java\nscript:" is "javascript:" and "/\n/host" is "//host".
+    text = _IGNORED_ANYWHERE_RE.sub("", value.lstrip(_LEADING_IGNORED))
     # Browsers read a backslash as a slash, so a leading pair of them means "//".
-    return bool(
-        _looks_like_url(value)
-        or _SCHEME_RE.match(text)
-        or text[:2].replace("\\", "/") == "//"
-    )
+    return bool(_SCHEME_RE.match(text) or text[:2].replace("\\", "/") == "//")
 
 
 def _validate_for_scan(value: str, path: str, policy: GuardPolicy) -> ScanFinding:
