@@ -37,6 +37,7 @@ METADATA_IPV4: Tuple[ipaddress.IPv4Address, ...] = (
     ipaddress.IPv4Address("169.254.169.253"),  # AWS DNS
     ipaddress.IPv4Address("100.100.100.200"),  # Alibaba Cloud
     ipaddress.IPv4Address("192.0.0.192"),  # Oracle Cloud
+    ipaddress.IPv4Address("168.63.129.16"),  # Azure platform services
 )
 
 #: Cloud metadata services reachable over IPv6.
@@ -52,6 +53,9 @@ METADATA_HOSTNAMES: Tuple[str, ...] = (
     "instance-data",
     "instance-data.ec2.internal",
     "metadata.azure.internal",
+    "metadata.azure.com",
+    "kubernetes.default",
+    "kubernetes.default.svc",
     "localhost",
     "localhost.localdomain",
     "ip6-localhost",
@@ -59,13 +63,17 @@ METADATA_HOSTNAMES: Tuple[str, ...] = (
     "broadcasthost",
 )
 
-#: Reserved special use suffixes (RFC 6761 and RFC 6762).
+#: Reserved special use suffixes (RFC 6761, RFC 6762, RFC 7686 and RFC 8375),
+#: plus the reverse lookup zones, which never name a web server.
 BLOCKED_HOST_SUFFIXES: Tuple[str, ...] = (
     ".localhost",
     ".local",
     ".localdomain",
     ".internal",
     ".home.arpa",
+    ".in-addr.arpa",
+    ".ip6.arpa",
+    ".onion",
 )
 
 SIX_TO_FOUR = ipaddress.IPv6Network("2002::/16")
@@ -303,6 +311,8 @@ _LOCAL_HOSTNAMES = frozenset(
         "ip6-localhost",
         "ip6-loopback",
         "broadcasthost",
+        "kubernetes.default",
+        "kubernetes.default.svc",
     }
 )
 
