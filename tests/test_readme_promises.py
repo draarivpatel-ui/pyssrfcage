@@ -11,6 +11,7 @@ from pyssrfcage import (
     audit_url,
     classify_hostname,
     resolve_and_validate,
+    scan_tool_arguments,
 )
 
 
@@ -55,6 +56,53 @@ class BlockedHosts(GuardTestCase):
         policy = GuardPolicy(blocked_hosts=frozenset({"::ffff:8.8.8.8"}))
         self.assertBlocked("https://8.8.8.8/", "host_blocked", policy)
         self.assertBlocked("https://[::ffff:8.8.8.8]/", "host_blocked", policy)
+
+
+class Scanner(unittest.TestCase):
+    def test_an_incomplete_scan_is_never_ok(self):
+        deep = ["https://127.0.0.1/"]
+        for _ in range(20):
+            deep = [deep]
+        by_depth = scan_tool_arguments(deep)
+        self.assertTrue(by_depth.truncated)
+        self.assertFalse(by_depth.ok)
+        by_nodes = scan_tool_arguments(["a"] * 20 + ["https://127.0.0.1/"], max_nodes=5)
+        self.assertTrue(by_nodes.truncated)
+        self.assertFalse(by_nodes.ok)
+        self.assertTrue(scan_tool_arguments([["https://example.com/"]]).ok)
+
+    def test_urls_behind_characters_that_parsers_drop_are_found(self):
+        hidden = (
+            " https://127.0.0.1/",
+            "\nhttps://127.0.0.1/",
+            "\x00https://127.0.0.1/",
+            "ht\ttps://127.0.0.1/",
+            "https:\n//127.0.0.1/",
+            "https:127.0.0.1",
+            "https:/127.0.0.1/",
+        )
+        for value in hidden:
+            for item in (value, [value], {"url": value}, {"note": value}):
+                result = scan_tool_arguments(item)
+                self.assertFalse(result.ok, item)
+                self.assertEqual(result.rejected, 1)
+        for value in (" //127.0.0.1/", "\\\\127.0.0.1\\x", "/\\127.0.0.1/"):
+            self.assertFalse(scan_tool_arguments({"url": value}).ok, value)
+
+    def test_ordinary_text_is_left_alone(self):
+        plain = [
+            "hello",
+            " indented note",
+            "Docs\nhttps is good",
+            "see\nhttps://example.com/ for more",
+            "note: hello",
+            "a // comment",
+            "/local/path",
+            "",
+        ]
+        result = scan_tool_arguments({"plain": plain, "text": plain[3], "next": "/local/path"})
+        self.assertTrue(result.ok)
+        self.assertEqual(result.scanned, 0)
 
 
 if __name__ == "__main__":
