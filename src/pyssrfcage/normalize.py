@@ -42,7 +42,7 @@ def _looks_like_ipv4_number(host: str) -> bool:
         return False
     lowered = last.lower()
     if lowered.startswith("0x"):
-        return all(ch in "0123456789abcdef" for ch in lowered[2:]) and len(lowered) > 2
+        return all(ch in "0123456789abcdef" for ch in lowered[2:])
     return last.isdigit()
 
 

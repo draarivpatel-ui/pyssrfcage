@@ -33,6 +33,7 @@ IPAddress = Union[ipaddress.IPv4Address, ipaddress.IPv6Address]
 METADATA_IPV4: Tuple[ipaddress.IPv4Address, ...] = (
     ipaddress.IPv4Address("169.254.169.254"),  # AWS, GCP, Azure, OpenStack
     ipaddress.IPv4Address("169.254.170.2"),  # AWS ECS task credentials
+    ipaddress.IPv4Address("169.254.170.23"),  # AWS EKS Pod Identity
     ipaddress.IPv4Address("169.254.169.123"),  # AWS NTP, still sensitive
     ipaddress.IPv4Address("169.254.169.253"),  # AWS DNS
     ipaddress.IPv4Address("100.100.100.200"),  # Alibaba Cloud
@@ -43,6 +44,11 @@ METADATA_IPV4: Tuple[ipaddress.IPv4Address, ...] = (
 #: Cloud metadata services reachable over IPv6.
 METADATA_IPV6: Tuple[ipaddress.IPv6Address, ...] = (
     ipaddress.IPv6Address("fd00:ec2::254"),  # AWS IPv6 IMDS
+    ipaddress.IPv6Address("fd00:ec2::23"),  # AWS EKS Pod Identity
+    ipaddress.IPv6Address("fd00:ec2::123"),  # AWS NTP, still sensitive
+    ipaddress.IPv6Address("fd00:ec2::253"),  # AWS DNS
+    ipaddress.IPv6Address("fd20:ce::254"),  # GCP IPv6 metadata server
+    ipaddress.IPv6Address("fd00:c1::a9fe:a9fe"),  # Oracle Cloud IPv6 IMDS
 )
 
 #: Hostnames that always resolve to a metadata service or the local machine.
@@ -161,9 +167,8 @@ def parse_ipv4_legacy(host: str) -> Optional[ipaddress.IPv4Address]:
     for part in parts:
         lowered = part.lower()
         if lowered.startswith("0x"):
-            digits = part[2:]
-            if not digits:
-                return None
+            # WHATWG URL reads a bare "0x" as zero.
+            digits = part[2:] or "0"
             try:
                 values.append(int(digits, 16))
             except ValueError:
