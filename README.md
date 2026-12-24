@@ -193,7 +193,10 @@ ordinary text. If a bound stops the scan early, `truncated` is true and `ok` is
 false. It checks strings that start with a URL. It does not look for URLs in the
 middle of a sentence, in dictionary keys, or for bare hosts such as `127.0.0.1`.
 An address without a scheme, such as `//127.0.0.1/`, is checked only when it is
-the direct value of a key such as `url`, `href`, `callback` or `endpoint`.
+the value of a key such as `url`, `href`, `callback` or `endpoint`, or stands in
+a list under such a key. Names such as `callbackUrl` are not on that list, and
+sets and bytes are not read. The `value` of a finding is masked and shortened;
+use its `path` to read the original from your arguments.
 
 Under those keys a tab or line break inside the URL does not hide it, because
 browsers drop those characters. In any other text, a scheme that is not `http`,
@@ -219,10 +222,14 @@ policy = GuardPolicy(
 )
 ```
 
+A lone `*` in `blocked_hosts` blocks every host. In `allowed_hosts` it matches
+nothing: leave `allowed_hosts` at `None` to allow every public host.
+
 `GuardPolicy` is frozen. Use `with_overrides` to derive a changed copy.
 Allowlist and blocklist patterns are canonicalized before matching, so case,
 trailing dots, IDNA spelling, legacy IPv4 forms, and IPv6 compression cannot
-be used to bypass them.
+be used to bypass them. `blocked_hosts` looks at the host in the URL only. To
+block an address that a DNS name may point to, use `blocked_cidrs`.
 
 ## FastAPI integration
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Optional, Tuple
 from urllib.parse import urlsplit
 
-from .errors import SsrfCageError
+from .errors import SsrfCageError, redact_input
 from .ipguard import IPAddress, classify_hostname, classify_ip
 from .normalize import normalize_host, normalize_path
 from .policy import DEFAULT_POLICY, GuardPolicy
@@ -27,6 +27,7 @@ __all__ = [
     "is_same_origin",
 ]
 
+_HOST_PORT_RE = re.compile(r"^(?:\[[^\[\]]*\]|[^\[\]:]*)(?::[0-9]*)?$")
 _SCHEME_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*):")
 _CONTROL_MAX = 0x20
 _DEL = 0x7F
@@ -86,7 +87,7 @@ def _parse_scheme(url: str, policy: GuardPolicy) -> str:
     if "." in scheme:
         raise _reject(
             "scheme_missing",
-            "URL %r looks like a host:port pair without a scheme" % (url[:64],),
+            "URL %r looks like a host:port pair without a scheme" % ((redact_input(url) or "")[:64],),
             url,
         )
     if scheme not in policy.schemes:
@@ -146,10 +147,9 @@ def check_ip(
     verdict = classify_ip(address, policy.allow_private_networks)
     if verdict is not None:
         category, detail = verdict
-        if category == "metadata" and policy.allow_metadata_endpoints:
-            return address
-        code = "metadata_blocked" if category == "metadata" else "ip_blocked"
-        raise _reject(code, detail, url)
+        if not (category == "metadata" and policy.allow_metadata_endpoints):
+            code = "metadata_blocked" if category == "metadata" else "ip_blocked"
+            raise _reject(code, detail, url)
     cidr = policy.matched_blocked_cidr(address)
     if cidr is not None:
         raise _reject(
@@ -189,7 +189,8 @@ def validate_url(url: str, policy: Optional[GuardPolicy] = None) -> ValidatedUrl
         msg = str(exc)
         if "IPv4 or IPv6" in msg or "Invalid IPv6" in msg:
             raise _reject("malformed_host", msg, url)
-        raise _reject("malformed_url", msg, url)
+        # The message may hold the whole authority with its password.
+        raise _reject("malformed_url", "URL cannot be parsed", url) from None
 
     if not parts.netloc:
         raise _reject("host_missing", "URL has no authority component", url)
@@ -202,6 +203,11 @@ def validate_url(url: str, policy: Optional[GuardPolicy] = None) -> ValidatedUrl
             )
     if not hostname:
         raise _reject("host_missing", "URL has no host", url)
+    # Older Python versions skip text around the brackets and read "4_43" as a port.
+    if _HOST_PORT_RE.match(parts.netloc.rpartition("@")[2]) is None:
+        if "[" in parts.netloc:
+            raise _reject("malformed_host", "text around a bracketed host", url)
+        raise _reject("port_invalid", "URL port is not a valid TCP port", url)
     if parts.netloc.startswith("[") and ":" not in hostname:
         raise _reject(
             "malformed_host",

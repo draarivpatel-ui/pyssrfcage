@@ -114,17 +114,25 @@ class GuardPolicy:
         if self.max_url_length < 1:
             raise ValueError("max_url_length must be positive")
 
+        # One entry may be given as plain text, and a generator can be read only
+        # once. Empty text is a list without entries, and so is None in a block list.
+        for name in ("allowed_hosts", "allowed_ports", "blocked_hosts", "blocked_cidrs"):
+            entries = getattr(self, name)
+            if entries is None and name.startswith("blocked"):
+                entries = ()
+            if entries is not None:
+                entries = ((entries,) if entries else ()) if isinstance(entries, str) else tuple(entries)
+                object.__setattr__(self, name, entries)
         if self.allowed_hosts is not None:
             normalized = frozenset(
                 _normalize_pattern(host) for host in self.allowed_hosts
             )
             object.__setattr__(self, "allowed_hosts", normalized)
-        if self.blocked_hosts:
-            object.__setattr__(
-                self,
-                "blocked_hosts",
-                frozenset(_normalize_pattern(host) for host in self.blocked_hosts),
-            )
+        object.__setattr__(
+            self,
+            "blocked_hosts",
+            frozenset(_normalize_pattern(host) for host in self.blocked_hosts),
+        )
         if self.allowed_ports is not None:
             for port in self.allowed_ports:
                 if not isinstance(port, int) or isinstance(port, bool):
@@ -134,7 +142,7 @@ class GuardPolicy:
             object.__setattr__(
                 self, "allowed_ports", frozenset(int(port) for port in self.allowed_ports)
             )
-        _compile_cidrs(tuple(self.blocked_cidrs))
+        _compile_cidrs(self.blocked_cidrs)
 
     @property
     def schemes(self) -> FrozenSet[str]:
@@ -178,7 +186,7 @@ class GuardPolicy:
             if pattern.startswith("*."):
                 if candidate.endswith(pattern[1:]) and candidate != pattern[2:]:
                     return True
-            elif candidate == _unmapped(pattern):
+            elif pattern == "*" or candidate == _unmapped(pattern):
                 return True
         return False
 
@@ -191,7 +199,7 @@ class GuardPolicy:
         because the outer address is IPv6 and never compares equal to an
         IPv4 network.
         """
-        networks = _compile_cidrs(tuple(self.blocked_cidrs))
+        networks = _compile_cidrs(self.blocked_cidrs)
         if not networks:
             return None
         candidates: Tuple[IPAddress, ...] = (address,)
