@@ -120,7 +120,7 @@ def scan_tool_arguments(
     seen = set()
     state = {"nodes": 0, "truncated": False}
 
-    def visit(node: Any, path: str, depth: int) -> None:
+    def visit(node: Any, path: str, depth: int, url_key: bool = False) -> None:
         state["nodes"] += 1
         if state["nodes"] > max_nodes:
             state["truncated"] = True
@@ -129,7 +129,7 @@ def scan_tool_arguments(
             state["truncated"] = True
             return
         if isinstance(node, str):
-            if _looks_like_url(node):
+            if _looks_like_url(node) or (url_key and _looks_like_url_value(node)):
                 findings.append(_validate_for_scan(node, path, policy))
             return
         if isinstance(node, (list, tuple)):
@@ -141,7 +141,7 @@ def scan_tool_arguments(
                 if state["nodes"] > max_nodes:
                     state["truncated"] = True
                     break
-                visit(child, "%s[%d]" % (path, index), depth + 1)
+                visit(child, "%s[%d]" % (path, index), depth + 1, url_key)
             return
         if isinstance(node, dict):
             marker = id(node)
@@ -154,10 +154,11 @@ def scan_tool_arguments(
                     break
                 key_text = key if isinstance(key, str) else str(key)
                 child_path = "%s.%s" % (path, key_text)
-                if isinstance(child, str) and _URL_KEY_RE.match(key_text) and _looks_like_url_value(child):
+                names_url = _URL_KEY_RE.match(key_text) is not None
+                if isinstance(child, str) and names_url and _looks_like_url_value(child):
                     findings.append(_validate_for_scan(child, child_path, policy))
                 else:
-                    visit(child, child_path, depth + 1)
+                    visit(child, child_path, depth + 1, names_url and not isinstance(child, dict))
             return
 
     visit(value, "$", 0)
