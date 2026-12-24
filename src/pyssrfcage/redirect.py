@@ -187,7 +187,10 @@ def check_redirect(
         raise _reject("redirect_invalid", "redirect location is empty", source.url)
 
     _precheck_location(location, policy)
-    target_text = urljoin(source.url, location)
+    try:
+        target_text = urljoin(source.url, location)
+    except ValueError:
+        raise _reject("redirect_invalid", "redirect location cannot be parsed", location) from None
     target = validate_url(target_text, policy)
 
     downgraded = source.scheme == "https" and target.scheme == "http"
