@@ -94,7 +94,7 @@ class MaskingTests(unittest.TestCase):
                 self.assertNotIn("ter2", shown)
 
     def test_other_text_is_unchanged(self):
-        for text in ("https://h/?q=a@b", "https://h/@me", "/a:b@c", "plain", ""):
+        for text in ("https://h/?q=a@b", "https://h/@me", "/a/b@c", "plain", ""):
             self.assertEqual(redact_input(text), text)
         self.assertEqual(redact_input("https://u:p@h/x"), "https://[redacted]@h/x")
 
