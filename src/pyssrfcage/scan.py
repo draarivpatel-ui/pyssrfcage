@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
-from .errors import SsrfCageError
+from .errors import SsrfCageError, redact_input
 from .policy import DEFAULT_POLICY, GuardPolicy
 from .validator import validate_url
 
@@ -77,19 +77,20 @@ def _looks_like_url_value(value: str) -> bool:
 
 
 def _validate_for_scan(value: str, path: str, policy: GuardPolicy) -> ScanFinding:
+    shown = redact_input(value) or ""
     try:
         validated = validate_url(value, policy)
     except SsrfCageError as exc:
         return ScanFinding(
             path=path,
-            value=value,
+            value=shown,
             ok=False,
             code=exc.code,
             detail=exc.reason,
         )
     return ScanFinding(
         path=path,
-        value=value,
+        value=shown,
         ok=True,
         normalized=validated.url,
     )

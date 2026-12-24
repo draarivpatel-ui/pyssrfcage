@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Optional, Tuple
 from urllib.parse import urlsplit
 
-from .errors import SsrfCageError
+from .errors import SsrfCageError, redact_input
 from .ipguard import IPAddress, classify_hostname, classify_ip
 from .normalize import normalize_host, normalize_path
 from .policy import DEFAULT_POLICY, GuardPolicy
@@ -87,7 +87,7 @@ def _parse_scheme(url: str, policy: GuardPolicy) -> str:
     if "." in scheme:
         raise _reject(
             "scheme_missing",
-            "URL %r looks like a host:port pair without a scheme" % (url[:64],),
+            "URL %r looks like a host:port pair without a scheme" % ((redact_input(url) or "")[:64],),
             url,
         )
     if scheme not in policy.schemes:
