@@ -34,7 +34,6 @@ class BlockListTests(GuardTestCase):
         policy = GuardPolicy(blocked_hosts={"*"})
         for url in ("https://example.com/", "https://8.8.8.8/"):
             self.assertBlocked(url, "host_blocked", policy)
-        self.assertAllowed("https://example.com/", GuardPolicy(allowed_hosts={"*"}))
 
     def test_blocked_cidr_wins_over_allowed_metadata_in_dns_answers(self):
         policy = GuardPolicy(allow_metadata_endpoints=True, blocked_cidrs=("100.100.100.200/32",))
@@ -112,6 +111,57 @@ class ScanTests(unittest.TestCase):
                 self.assertFalse(scan_tool_arguments({"url": value}).ok)
         self.assertTrue(scan_tool_arguments({"note": ["//127.0.0.1/", "re: lunch"]}).ok)
         self.assertEqual(scan_tool_arguments({"url": ["https://a.example/"]}).findings[0].path, "$.url[0]")
+
+
+class EmptyListTests(GuardTestCase):
+    def test_none_and_empty_text_mean_no_entries(self):
+        for empty in (None, "", (), []):
+            with self.subTest(empty=empty):
+                policy = GuardPolicy(blocked_hosts=empty, blocked_cidrs=empty)
+                self.assertAllowed("https://8.8.8.8/", policy)
+        for empty in ("", (), []):
+            with self.subTest(empty=empty):
+                self.assertBlocked("https://a.example/", "host_not_allowed", GuardPolicy(allowed_hosts=empty))
+                self.assertBlocked("https://a.example/", "port_not_allowed", GuardPolicy(allowed_ports=empty))
+        with self.assertRaises(ValueError):
+            GuardPolicy(blocked_hosts=[""])
+
+    def test_star_in_the_allow_list_does_not_open_everything(self):
+        for hosts in ("*", {"*"}, ["*", "a.example"]):
+            with self.subTest(hosts=hosts):
+                self.assertBlocked("https://b.example/", "host_not_allowed", GuardPolicy(allowed_hosts=hosts))
+        self.assertAllowed("https://a.example/", GuardPolicy(allowed_hosts=["*", "a.example"]))
+
+    def test_allowed_ports_from_a_generator(self):
+        policy = GuardPolicy(allowed_ports=(port for port in [8443]))
+        self.assertAllowed("https://a.example:8443/", policy)
+
+
+class ErrorTests(unittest.TestCase):
+    def test_redirect_that_python_cannot_parse(self):
+        for location in ("//[", "https://u:SECRET@exa\uff03mple.com/", "https://[/", "//a]b/"):
+            with self.subTest(location=location):
+                with self.assertRaises(SsrfCageError) as caught:
+                    check_redirect("https://good.example/", location)
+                self.assertNotIn("SECRET", str(caught.exception))
+
+    def test_password_in_other_spellings(self):
+        for url in (
+            "https://bob:SECRET@exa\uff03mple.com/",
+            "\x01https:bob:SECRET@h/",
+            "\ufeffhttps:bob:SECRET@h/",
+            "john_doe:SECRET@h.example",
+            "1bob:SECRET@h.example",
+            ":SECRET@h.example",
+            "bob@corp.com:SECRET@h.example",
+            "HTTP ://bob:SECRET@h/",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(SsrfCageError) as caught:
+                    validate_url(url)
+                error = caught.exception
+                shown = repr((error.url, error.reason, str(error), scan_tool_arguments({"url": url})))
+                self.assertNotIn("SECRET", shown)
 
 
 if __name__ == "__main__":
