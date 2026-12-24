@@ -114,11 +114,14 @@ class GuardPolicy:
         if self.max_url_length < 1:
             raise ValueError("max_url_length must be positive")
 
-        # One entry may be given as plain text, and a generator can be read only once.
-        for name in ("allowed_hosts", "blocked_hosts", "blocked_cidrs"):
+        # One entry may be given as plain text, and a generator can be read only
+        # once. Empty text is a list without entries, and so is None in a block list.
+        for name in ("allowed_hosts", "allowed_ports", "blocked_hosts", "blocked_cidrs"):
             entries = getattr(self, name)
+            if entries is None and name.startswith("blocked"):
+                entries = ()
             if entries is not None:
-                entries = (entries,) if isinstance(entries, str) else tuple(entries)
+                entries = ((entries,) if entries else ()) if isinstance(entries, str) else tuple(entries)
                 object.__setattr__(self, name, entries)
         if self.allowed_hosts is not None:
             normalized = frozenset(
@@ -168,7 +171,7 @@ class GuardPolicy:
             if pattern.startswith("*."):
                 if candidate.endswith(pattern[1:]) and candidate != pattern[2:]:
                     return True
-            elif pattern == "*" or candidate == pattern:
+            elif candidate == pattern:
                 return True
         return False
 
