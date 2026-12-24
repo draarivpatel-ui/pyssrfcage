@@ -12,13 +12,11 @@ information.
 
 ## Install
 
-The package is not on PyPI yet. Install it from GitHub:
-
-```
-python3 -m pip install git+https://github.com/draarivpatel-ui/pyssrfcage
+```bash
+python3 -m pip install pyssrfcage
 ```
 
-From a checkout, use `python3 -m pip install .` instead.
+For a source checkout, use `python3 -m pip install .`.
 
 ## Example
 
