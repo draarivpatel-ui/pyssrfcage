@@ -12,10 +12,9 @@ from typing import Dict, Optional
 __all__ = ["SsrfCageError", "CODES", "redact_input"]
 
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
-# The scheme length is bounded so that a long text without "://" is read once.
-_USERINFO_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]{0,31}://)([^/?#]*)@")
+_USERINFO_RE = re.compile(r"//[^/?#]*@")
 # "//user:password@host" and "https:user:password@host" are read as URLs too.
-_AUTHORITY_START_RE = re.compile(r"\s*(?:[A-Za-z][A-Za-z0-9+.\t\r\n-]*:)?[\s/\\]*")
+_AUTHORITY_START_RE = re.compile(r"[\x00-\x20\s\ufeff]*(?:[A-Za-z][A-Za-z0-9+.\t\r\n-]*:)?[\s/\\]*")
 _AUTHORITY_END_RE = re.compile(r"[/?#]|$")
 
 
@@ -28,9 +27,9 @@ def redact_input(value: Optional[str]) -> Optional[str]:
     start = start_match.end() if start_match else 0
     end_match = _AUTHORITY_END_RE.search(text, start)
     at = text.rfind("@", start, end_match.start() if end_match else len(text))
-    if start and at >= 0:
+    if at >= 0 and (start or ":" in text[:at]):
         text = text[:start] + "[redacted]" + text[at:]
-    text = _USERINFO_RE.sub(r"\1[redacted]@", text)
+    text = _USERINFO_RE.sub("//[redacted]@", text)
     text = _CONTROL_RE.sub("?", text)
     if len(text) > 240:
         text = text[:240] + "...[truncated]"
