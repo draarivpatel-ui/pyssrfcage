@@ -54,6 +54,8 @@ def main() -> int:
         fail("py.typed missing from sdist")
     if not any(name.endswith("README.md") for name in sdist_names):
         fail("README.md missing from sdist")
+    if not any(name.endswith("CHANGELOG.md") for name in sdist_names):
+        fail("CHANGELOG.md missing from sdist")
     if not any(name.endswith("tests/test_ipv4_literals.py") for name in sdist_names):
         fail("test suite missing from sdist")
     if not any(name.endswith("examples/basic_usage.py") for name in sdist_names):
