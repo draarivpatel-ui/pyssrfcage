@@ -27,6 +27,7 @@ __all__ = [
     "is_same_origin",
 ]
 
+_HOST_PORT_RE = re.compile(r"^(?:\[[^\[\]]*\]|[^\[\]:]*)(?::[0-9]*)?$")
 _SCHEME_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*):")
 _CONTROL_MAX = 0x20
 _DEL = 0x7F
@@ -201,6 +202,11 @@ def validate_url(url: str, policy: Optional[GuardPolicy] = None) -> ValidatedUrl
             )
     if not hostname:
         raise _reject("host_missing", "URL has no host", url)
+    # Older Python versions skip text around the brackets and read "4_43" as a port.
+    if _HOST_PORT_RE.match(parts.netloc.rpartition("@")[2]) is None:
+        if "[" in parts.netloc:
+            raise _reject("malformed_host", "text around a bracketed host", url)
+        raise _reject("port_invalid", "URL port is not a valid TCP port", url)
     if parts.netloc.startswith("[") and ":" not in hostname:
         raise _reject(
             "malformed_host",
