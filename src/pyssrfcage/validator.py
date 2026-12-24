@@ -146,10 +146,9 @@ def check_ip(
     verdict = classify_ip(address, policy.allow_private_networks)
     if verdict is not None:
         category, detail = verdict
-        if category == "metadata" and policy.allow_metadata_endpoints:
-            return address
-        code = "metadata_blocked" if category == "metadata" else "ip_blocked"
-        raise _reject(code, detail, url)
+        if not (category == "metadata" and policy.allow_metadata_endpoints):
+            code = "metadata_blocked" if category == "metadata" else "ip_blocked"
+            raise _reject(code, detail, url)
     cidr = policy.matched_blocked_cidr(address)
     if cidr is not None:
         raise _reject(
