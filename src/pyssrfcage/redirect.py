@@ -80,6 +80,12 @@ _SCHEME_PREFIX_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*):")
 def _precheck_location(location: str, policy: GuardPolicy) -> None:
     """Reject hostile ``Location`` spellings before urljoin can normalize them."""
     _scan_characters(location)
+    if location.startswith("///"):
+        raise _reject(
+            "redirect_invalid",
+            "redirect location has an empty authority",
+            location,
+        )
     match = _SCHEME_PREFIX_RE.match(location)
     if match is None:
         return
