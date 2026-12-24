@@ -222,6 +222,9 @@ policy = GuardPolicy(
 )
 ```
 
+A lone `*` in `blocked_hosts` blocks every host. In `allowed_hosts` it matches
+nothing: leave `allowed_hosts` at `None` to allow every public host.
+
 `GuardPolicy` is frozen. Use `with_overrides` to derive a changed copy.
 Allowlist and blocklist patterns are canonicalized before matching, so case,
 trailing dots, IDNA spelling, legacy IPv4 forms, and IPv6 compression cannot

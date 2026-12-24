@@ -62,7 +62,7 @@ class RepositoryHygieneTests(unittest.TestCase):
         match = re.search(r'^version = "([^"]+)"', pyproject, re.MULTILINE)
         self.assertIsNotNone(match)
         self.assertEqual(match.group(1), pyssrfcage.__version__)
-        self.assertEqual(pyssrfcage.__version__, "1.1.1")
+        self.assertEqual(pyssrfcage.__version__, "1.1.2")
 
     def test_runtime_dependencies_are_empty(self):
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")

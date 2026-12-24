@@ -1,13 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 - 2026-12-24
 
-- Security: `blocked_cidrs` given as a generator blocked nothing after the policy was made. Block and allow lists now accept any iterable, and one entry given as a string means that entry. `blocked_hosts={"*"}` blocks every host; it blocked none.
+- Security: `blocked_cidrs` given as a generator blocked nothing after the policy was made. Host, CIDR and port lists now accept any iterable, and one host or CIDR given as a string means that entry. `blocked_hosts={"*"}` blocks every host; it blocked none.
+- The lists are copied when the policy is made, so a later change to your own list has no effect. An empty string is a list without entries: it blocks nothing in a block list and allows nothing in an allow list. `None` in a block list also means no entries.
 - Security: `blocked_cidrs` also applies to a metadata address in a DNS answer when `allow_metadata_endpoints` is on.
 - Security: a redirect to `///host/path` is refused. Browsers go to `host`, but it was reported as the same origin with all headers kept.
-- Security: the password is masked in errors for every URL spelling, such as `//user:password@host` and `https:user:password@host`, and in the `value` and `detail` of scan findings. `value` is also shortened like the URL in errors; use `path` to read the original.
+- Security: the password is masked in errors for more spellings, such as `//user:password@host`, `https:user:password@host` and `user:password@host`, and in the `value` and `detail` of scan findings. `value` is also shortened like the URL in errors; use `path` to read the original. An address such as `mailto:name@host` is masked too. A password with a raw `/`, `?` or `#` in it is not recognized, because the host ends there.
 - Security: masking takes linear time. A redirect location of 32 KB took about six seconds.
-- `scan_tool_arguments` checks lists under a URL-named key like a single value.
+- Security: `check_redirect` raises `SsrfCageError` for a location Python cannot parse, such as `//[`. It raised `ValueError`, with the password from the location in some cases.
+- `scan_tool_arguments` checks lists under a URL-named key like a single value, so `{"target": ["prod:api"]}` is now refused as `{"target": "prod:api"}` was.
 - Text around a bracketed host, and ports that are not ASCII digits such as `4_43`, are refused on every Python version.
 
 ## 1.1.1 - 2026-12-24
