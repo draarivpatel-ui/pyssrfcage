@@ -255,6 +255,33 @@ def fetch(target: ValidatedUrl = Depends(make_guarded_url(policy))):
     return {"url": target.url}
 ```
 
+## Flask redirects
+
+`safe_redirect` checks a redirect target, such as a `next` parameter, before it
+goes to the browser. An allowlist keeps the redirect on your own hosts. Without
+one, any public HTTPS host is accepted.
+
+```python
+from flask import Flask, request
+
+from pyssrfcage import GuardPolicy, SsrfCageError
+from pyssrfcage.contrib.flask import safe_redirect
+
+app = Flask(__name__)
+policy = GuardPolicy.allowlist(["app.example.com"])
+
+
+@app.errorhandler(SsrfCageError)
+def handle_ssrf_error(exc: SsrfCageError):
+    return {"code": exc.code}, 400
+
+
+@app.post("/login")
+def login():
+    # Use a fixed URL here. request.url comes from the Host header.
+    return safe_redirect("https://app.example.com/login", request.args.get("next", "/"), policy)
+```
+
 ## Command line
 
 ```
