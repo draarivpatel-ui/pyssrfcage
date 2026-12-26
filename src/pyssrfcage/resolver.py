@@ -155,17 +155,6 @@ def _make_resolved(validated: ValidatedUrl, addresses: Tuple[str, ...]) -> Resol
     )
 
 
-def _finalize(
-    validated: ValidatedUrl,
-    raw_addresses: Iterable[object],
-    policy: GuardPolicy,
-) -> ResolvedUrl:
-    return _make_resolved(
-        validated,
-        _validate_address_sequence(validated, raw_addresses, policy),
-    )
-
-
 def _call_sync_resolver(
     host: str,
     resolver: Optional[Resolver],

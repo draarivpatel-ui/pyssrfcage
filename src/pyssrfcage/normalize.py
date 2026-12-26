@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import ipaddress
 from dataclasses import dataclass
-from typing import Optional, Union
+from typing import Optional
 from urllib.parse import unquote
 
 from .errors import SsrfCageError
