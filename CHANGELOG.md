@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 - 2026-12-27
+
+- Added `pyssrfcage.contrib.flask.safe_redirect`, which checks a redirect target with `check_redirect` before returning a Flask redirect. It sends the canonical target to Flask and raises `SsrfCageError` for a refused target without importing Flask. Contributed by KaranDev316.
+
 ## 1.1.2 - 2026-12-24
 
 - Security: `blocked_cidrs` given as a generator blocked nothing after the policy was made. Host, CIDR and port lists now accept any iterable, and one host or CIDR given as a string means that entry. `blocked_hosts={"*"}` blocks every host; it blocked none.

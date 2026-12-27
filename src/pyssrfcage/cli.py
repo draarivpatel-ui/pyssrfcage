@@ -21,7 +21,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="pyssrfcage",
         description="Reject SSRF unsafe URLs before you fetch them.",
     )
-    parser.add_argument("--version", action="version", version="pyssrfcage 1.1.2")
+    parser.add_argument("--version", action="version", version="pyssrfcage 1.2.0")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     check = subparsers.add_parser("check", help="validate a single URL")
