@@ -499,6 +499,7 @@ class PinnedTLSTests(unittest.TestCase):
             "basicConstraints=CA:FALSE\n"
             "keyUsage=digitalSignature,keyEncipherment\n"
             "extendedKeyUsage=serverAuth\n"
+            "authorityKeyIdentifier=keyid\n"  # Python 3.13 and newer ask for it
             "subjectAltName=%s\n" % san,
             encoding="ascii",
         )
@@ -511,6 +512,7 @@ class PinnedTLSTests(unittest.TestCase):
             "-out", "ca.pem", "-days", "2", "-sha256", "-subj", "/CN=Pinned Test CA",
             "-addext", "basicConstraints=critical,CA:TRUE",
             "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+            "-addext", "subjectKeyIdentifier=hash",
         )
         cls._openssl(
             "req", "-newkey", "rsa:2048", "-nodes", "-keyout", "server.key",
