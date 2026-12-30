@@ -48,6 +48,8 @@ https://printer.local/ blocked, host_blocked
 localtest.me ip_blocked ::1 is inside ::1/128
 ```
 
+The last line names `127.0.0.1` and `127.0.0.0/8` where the name server answers with IPv4.
+
 `audit_url` looks only at the URL text and never touches the network. The last
 case needs DNS: `localtest.me` is a public name that points back at your own
 machine, so it is caught only by `resolve_and_validate`.
