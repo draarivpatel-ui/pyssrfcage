@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 - 2026-12-30
+
+- Added `pinned_request`, a small HTTP function that connects to the address that was checked. The name cannot lead to another address between the check and the connection. Each redirect is checked and resolved again, one time limit covers the whole request, and the body has a size limit that also counts after gzip is unpacked. It needs nothing outside the standard library.
+- `pinned_request` never uses a proxy, and it asks for TLS 1.2 or newer. It has no connection pool, cookies, streaming or async mode.
+- `validate_url`, `resolve_and_validate` and the other functions work as before.
+
 ## 1.2.0 - 2026-12-27
 
 - Added `pyssrfcage.contrib.flask.safe_redirect`, which checks a redirect target with `check_redirect` before returning a Flask redirect. It sends the canonical target to Flask and raises `SsrfCageError` for a refused target without importing Flask. Contributed by KaranDev316.
