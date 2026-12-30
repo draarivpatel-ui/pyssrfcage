@@ -33,6 +33,7 @@ from .resolver import (
     system_resolver,
 )
 from .scan import ScanFinding, ScanResult, scan_tool_arguments
+from .transport import PinnedResponse, pinned_request
 from .validator import (
     ValidatedUrl,
     assert_safe_url,
@@ -50,6 +51,7 @@ __all__ = [
     "DEFAULT_POLICY",
     "GuardPolicy",
     "NormalizedHost",
+    "PinnedResponse",
     "RedirectChain",
     "RedirectDecision",
     "RedirectHop",
@@ -71,6 +73,7 @@ __all__ = [
     "is_same_origin",
     "normalize_host",
     "parse_ipv4_legacy",
+    "pinned_request",
     "redact_input",
     "resolve_and_validate",
     "resolve_and_validate_async",

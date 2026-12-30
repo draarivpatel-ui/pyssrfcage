@@ -148,6 +148,59 @@ large services, so the option is opt-in. Pinning remains the primary defense.
 `resolve_and_validate_async` accepts synchronous or coroutine resolvers and
 runs the system resolver in an executor when no resolver is supplied.
 
+## Pinned HTTP requests
+
+`pinned_request` is a small synchronous HTTP transport built into the package.
+It validates and resolves the URL, connects to the checked address, and keeps the validated
+name in the `Host` header, TLS server name indication, and certificate check.
+
+```python
+from pyssrfcage import pinned_request
+
+response = pinned_request(
+    "https://example.com/data",
+    timeout=5.0,
+    max_bytes=200_000,
+)
+
+print(response.status)
+print(response.body)
+```
+
+The defaults are a 10 second total deadline, a 1 MiB decoded body limit, and
+the policy redirect limit, which is 5 hops unless changed. `method`, `headers`,
+and `body` cover other simple HTTP methods. The deadline starts before the
+first lookup and is enforced for connection, TLS, request, and response work
+across the whole redirect chain, not only for one read. The standard library
+system resolver is synchronous, so the helper cannot cancel a DNS lookup that
+itself hangs. Supply a bounded custom resolver when that matters.
+
+Every redirect is validated and resolved again, then fetched through a new
+connection to its own checked address. HTTPS to HTTP redirects are refused by
+default. Method changes for 301, 302, 303, 307, and 308 follow browser rules.
+`Authorization`, `Cookie`, `Proxy-Authorization`, API key, CSRF, and caller
+named sensitive headers are not sent across an origin boundary. A request
+body is sent again on 307 and 308, as browsers do, also to another origin.
+
+The transport always connects directly. It never reads `HTTP_PROXY`,
+`HTTPS_PROXY`, `ALL_PROXY`, or other environment proxy settings, because an
+ordinary proxy resolves the name again and reopens the DNS rebinding window.
+This also means the helper is not suitable for a network where an HTTP proxy
+is the only way out.
+
+Responses encoded as gzip are decoded while the size limit is enforced. Other
+content encodings are refused. Caller supplied `Host`, `Connection`,
+`Accept-Encoding`, `Content-Length`, `Transfer-Encoding`, and `Upgrade`
+headers are refused because the transport must control them.
+
+The helper deliberately has no connection pool, cookie jar, streaming upload,
+streaming download, asynchronous mode, or HTTP/2 support. It does not include
+a `requests` or `httpx` adapter. A safe adapter would have to control or
+replace that client's DNS resolution, redirect handling, connection pooling and
+reuse, proxy behavior, cookies, timeouts, streaming behavior, and decompression
+without either layer resolving or connecting outside the pin. That is larger
+than this small standard library helper.
+
 ## Redirect chains
 
 ```python
@@ -300,8 +353,9 @@ and `2` for command line misuse.
 
 ## Limits
 
-`pyssrfcage` checks and refuses. It does not open the connection and it is not a
-network firewall. To be protected, your code must:
+`pyssrfcage` checks and refuses, and its optional transport fetches. It is not
+a network firewall. `validate_url` and `audit_url` never open a connection.
+For a protected fetch, your code must:
 
 1. Validate the original user supplied URL before any fetch.
 2. Resolve and pin with `resolve_and_validate` when DNS is involved.
@@ -312,10 +366,12 @@ network firewall. To be protected, your code must:
 6. Strip credentials when the redirect crosses an origin boundary.
 7. Keep egress filtering in place as an independent layer.
 
+`pinned_request` performs those transport steps for simple synchronous HTTP.
 `validate_url` alone cannot prevent a time-of-check to time-of-use DNS race.
-The pinning API exists for that reason. Applications that cannot pin DNS at
-the transport layer should treat the library as a necessary filter, not a
-complete anti-rebinding solution.
+Applications that need features outside the helper, such as streaming or proxy
+access, must implement the same pinning steps in their own transport. Without
+that, treat the library as a necessary filter, not a complete anti-rebinding
+solution.
 
 Two more things to know:
 

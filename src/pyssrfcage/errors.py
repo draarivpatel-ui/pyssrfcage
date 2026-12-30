@@ -66,11 +66,18 @@ CODES: Dict[str, str] = {
     "redirect_loop": "Redirect chain returns to a URL already visited",
     "redirect_invalid": "Redirect location is not a valid URL",
     "insecure_redirect": "Redirect downgrades HTTPS to plain HTTP",
+    "method_invalid": "HTTP method is not a valid token",
+    "header_invalid": "HTTP header name or value is invalid",
+    "request_timeout": "Request exceeded its total time limit",
+    "response_too_large": "Response body exceeds the configured size limit",
+    "response_invalid": "HTTP response cannot be parsed safely",
+    "request_failed": "Pinned request failed",
+    "tls_failed": "TLS certificate verification or handshake failed",
 }
 
 
 class SsrfCageError(Exception):
-    """Raised when a URL fails a security policy check.
+    """Raised when URL validation or a guarded operation fails.
 
     Attributes:
         code: stable identifier, always one of the keys in :data:`CODES`.
