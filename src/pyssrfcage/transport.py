@@ -114,7 +114,21 @@ class _DeadlineRaw(io.RawIOBase):
         super().close()
 
 
+class _FinalResponse(http.client.HTTPResponse):
+    """Response that skips every interim answer, such as 103 Early Hints."""
+
+    def _read_status(self):
+        while True:
+            version, status, reason = super()._read_status()
+            # The base class skips 100 itself, and 101 is final.
+            if status < 102 or status > 199:
+                return version, status, reason
+            http.client.parse_headers(self.fp)
+
+
 class _PinnedHTTPConnection(http.client.HTTPConnection):
+    response_class = _FinalResponse
+
     def __init__(
         self,
         resolved: ResolvedUrl,
@@ -321,6 +335,7 @@ def pinned_request(
     extra_sensitive = _validate_extra_sensitive(extra_sensitive_headers)
     deadline = time.monotonic() + timeout
     tls_context = ssl.create_default_context(cafile=cafile)
+    tls_context.minimum_version = ssl.TLSVersion.TLSv1_2
     current_url = url
     seen = set()
     history = []

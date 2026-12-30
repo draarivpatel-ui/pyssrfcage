@@ -139,6 +139,9 @@ class RecordingHandler(BaseHTTPRequestHandler):
             else:
                 self._write(200, {}, b"done")
             return
+        if path == "/early":
+            for hint in (b"/a.css", b"/b.css"):
+                self.wfile.write(b"HTTP/1.1 103 Early Hints\r\nLink: <" + hint + b">\r\n\r\n")
         status, headers, body = self.server.routes.get(path, (200, {}, b"ok"))
         self._write(status, headers, body)
 
@@ -394,6 +397,12 @@ class PinnedHTTPTests(unittest.TestCase):
         self.assertEqual((response.status, response.body), (200, b""))
         self.assertEqual(response.history, (base + "/moved",))
 
+    def test_early_hints_are_not_the_answer(self):
+        server = self.start_server()
+        response = self.fetch(server, "http://example.com:%d/early" % server.server_address[1])
+        self.assertEqual((response.status, response.body), (200, b"ok"))
+        self.assertNotIn("link", [name.lower() for name, _ in response.headers])
+
     def test_a_body_that_ends_early_is_an_error(self):
         server = self.start_server()
         server.routes["/short"] = (200, {"Content-Length": "100"}, b"only this")
@@ -545,6 +554,7 @@ class PinnedTLSTests(unittest.TestCase):
 
     def server_context(self, certificate, snis=None):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(str(certificate), str(self.server_key))
         if snis is not None:
             context.servername_callback = lambda sock, name, ctx: snis.append(name)
@@ -588,6 +598,38 @@ class PinnedTLSTests(unittest.TestCase):
             )
         self.assertEqual(caught.exception.code, "insecure_redirect")
         self.assertEqual(len(server.requests), 1)
+
+    def test_a_handshake_sent_byte_by_byte_uses_the_total_deadline(self):
+        if not CONNECT_IP_USABLE:
+            raise unittest.SkipTest("no usable non-loopback IPv4 test address is available")
+        listener = socket.create_server((CONNECT_IP, 0))
+        self.addCleanup(listener.close)
+
+        def drip():
+            peer, _ = listener.accept()
+            with peer:
+                try:
+                    # A handshake record of 16000 bytes that arrives one byte at a time.
+                    peer.sendall(b"\x16\x03\x03\x3e\x80\x02\x00\x3e\x7c")
+                    for _ in range(50):
+                        time.sleep(0.2)
+                        peer.sendall(b"\x03")
+                except OSError:
+                    pass
+
+        thread = threading.Thread(target=drip, daemon=True)
+        thread.start()
+        port = listener.getsockname()[1]
+        started = time.monotonic()
+        with self.assertRaises(SsrfCageError) as caught:
+            pinned_request(
+                "https://example.com:%d/" % port,
+                policy=self.https_policy(port),
+                resolver=pinned_resolver,
+                timeout=1.0,
+            )
+        self.assertEqual(caught.exception.code, "request_timeout")
+        self.assertLess(time.monotonic() - started, 3.0)
 
     def test_wrong_certificate_is_rejected(self):
         server = self.start_server(self.server_context(self.wrong_pem))
